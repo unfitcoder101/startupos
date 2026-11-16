@@ -4,8 +4,8 @@ An internal operations dashboard for early-stage startups. It pulls GitHub activ
 
 Built for small teams (2–10 people) who don't want to pay for a Zapier + Notion stack.
 
-**Live demo:** https://startupos-beta.vercel.app
-**Backend API:** https://startupos-tbh2.vercel.app
+**Live demo:** https://startupos-beta.vercel.app                               
+**Backend API:** https://startupos-tbh2.vercel.app                           
 **Demo video:** https://www.loom.com/share/35b2b7760b214e45aed9c65ed6199d74
 
 ---
