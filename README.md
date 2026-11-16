@@ -1,86 +1,98 @@
 # StartupOS
 
-A unified internal operations dashboard for early-stage startups. Pulls GitHub activity, lead data from Google Sheets, and automates alerts via Slack — all in one place.                        
-                
-Built for founders running 2-10 person teams who can't afford a $500/month Zapier + Notion stack.                                          
+An internal operations dashboard for early-stage startups. It pulls GitHub activity and Google Sheets data into one place and fires Slack alerts when a metric crosses a threshold you set.
 
-**Live Demo:** https://startupos-beta.vercel.app  
-**Backend API:** [https://startupos-tbh2.vercel.app/]                 
-**Demo Video:** [https://www.loom.com/share/35b2b7760b214e45aed9c65ed6199d74]
+Built for small teams (2–10 people) who don't want to pay for a Zapier + Notion stack.
 
----
-                                 
-## What It Does                                                             
-
-- **Multi-tenant workspaces** — each founder manages their own startup data
-- **GitHub integration** — live PR, issue, and commit counts for any repo
-- **Google Sheets integration** — reads lead/data sheets directly via service account
-- **Alert engine** — rule-based threshold alerts (e.g. "if open PRs > 10, ping Slack")
-- **Automated scheduling** — hourly cron job auto-checks all alerts
-- **Weekly email digest** — every Monday, users get a summary of their workspace metrics
-- **GitHub webhook receiver** — accepts real-time push events from GitHub
-- **React dashboard** — create workspaces, set alerts, trigger engine manually
+**Live demo:** https://startupos-beta.vercel.app
+**Backend API:** https://startupos-tbh2.vercel.app
+**Demo video:** https://www.loom.com/share/35b2b7760b214e45aed9c65ed6199d74
 
 ---
 
-## Tech Stack
+## What works today
 
-**Backend:** Node.js, Express, MongoDB (Mongoose)  
-**Frontend:** React, Tailwind CSS, React Router  
-**Auth:** JWT + bcrypt  
-**External APIs:** GitHub REST API, Google Sheets API v4  
-**Automation:** node-cron, Slack incoming webhooks, Nodemailer  
-**Architecture:** MVC + service layer pattern  
-**Deployment:** Render (backend), Vercel (frontend), MongoDB Atlas (database)
+- **Auth:** register / login with JWT (7-day expiry) and bcrypt-hashed passwords
+- **Multi-tenant workspaces:** each user creates and manages their own workspaces
+- **GitHub integration:** live open-PR, open-issue and recent-commit counts for any repo (the three GitHub calls run in parallel)
+- **Google Sheets integration:** reads rows from a sheet shared with a service account
+- **Alert engine:** rules like "if open PRs > 10, post to Slack" with `greater_than` / `less_than` / `equals` operators and a 1-hour cooldown per alert
+- **Slack notifications** through incoming webhooks
+- **Weekly digest email** via Nodemailer, triggered manually (`POST /api/alerts/digest`)
+- **React dashboard:** create and delete workspaces and alerts, run the engine manually
+
+## What is not done yet
+
+Being upfront about the gaps:
+
+- **No automatic scheduling in production.** The `node-cron` jobs in `index.js` are commented out, because a long-lived cron process doesn't run on Vercel serverless. The engine and digest run only when you trigger them (`POST /api/alerts/run`, `POST /api/alerts/digest`). The plan is Vercel Cron hitting those endpoints. See the roadmap.
+- **The GitHub webhook endpoint is a stub.** `POST /api/integrations/webhook/github` logs the event and returns 200. It does no signature verification and triggers no alerts, so alerting is currently **poll-based**, not event-driven.
+- **No automated tests or CI.**
+- **No rate limiting or `helmet`.**
+- **Roles are stored but not enforced** (no `authorize()` middleware yet).
+- `POST /run` and `POST /digest` are protected by login but evaluate **all** alerts, not only the caller's. They still need to be scoped per user.
 
 ---
 
-## Architecture                   
-                   
-Routes → Middleware (JWT auth) → Controllers → Services → External APIs / DB                      
+## Tech stack
 
-- **Controllers** stay thin — just request/response handling                           
-- **Services** hold all business logic (testable, reusable, callable from cron OR HTTP)            
-- **Models** define data shape and relationships                           
-- **Middleware** handles cross-cutting auth concerns                         
-                              
-This separation means the alert engine runs identically from a cron job, an HTTP endpoint, or any future trigger — no code duplication.                   
+| Layer | Tools |
+|---|---|
+| Backend | Node.js, Express 4, MongoDB (Mongoose 9) |
+| Frontend | React 19, Vite, Tailwind CSS 3, React Router 7 |
+| Auth | JWT + bcryptjs |
+| External APIs | GitHub REST API, Google Sheets API v4 (service account) |
+| Notifications | Slack incoming webhooks, Nodemailer (Gmail) |
+| Hosting | Vercel (backend as serverless function, frontend as static SPA), MongoDB Atlas |
 
 ---
 
-## API Endpoints
+## Architecture
+
+```
+Request → Route → protect (JWT) middleware → Controller → Service → GitHub / Sheets / Slack / MongoDB
+```
+
+- **Controllers** stay thin: parse the request, call a service, send the response.
+- **Services** (`githubService`, `sheetsService`, alert engine, digest) hold the logic, so the same code can be called from an HTTP route today and a scheduler later.
+- **Models:** `User`, `Workspace`, `Alert`.
+- **Serverless note:** the Express app is exported to Vercel via `vercel.json`. An `ensureDBConnected` middleware plus a module-level `isConnected` flag reuse the Mongo connection across warm invocations.
+
+**Data model:** `User → owns → Workspace → has many → Alert`
+
+**Alert flow:** load alerts and populate their workspace → fetch the metric from GitHub → compare using the operator → if true and the last fire was more than an hour ago → POST to the Slack webhook → save `lastFired`. Each alert is evaluated independently.
+
+---
+
+## API endpoints
+
+All routes except `register`, `login` and the webhook require `Authorization: Bearer <token>`.
 
 ### Auth
-- `POST /api/auth/register` — create account
-- `POST /api/auth/login` — get JWT token         
-- `GET /api/auth/me` — current user (protected)        
-                 
-### Workspaces                     
-- `POST /api/workspaces` — create workspace (protected)                   
-- `GET /api/workspaces` — list user's workspaces (protected)                    
-                         
-### Integrations                    
-- `GET /api/integrations/github/:owner/:repo` — fetch live repo stats                   
-- `GET /api/integrations/sheets/:sheetId` — fetch sheet rows                              
-- `POST /api/integrations/webhook/github` — receive GitHub webhook events                      
+- `POST /api/auth/register`: create account
+- `POST /api/auth/login`: get JWT
+- `GET /api/auth/me`: current user
 
-### Alerts                   
-- `POST /api/alerts` — create alert rule (protected)                 
-- `GET /api/alerts` — list user's alerts (protected)              
-- `POST /api/alerts/run` — manually trigger alert engine (protected)
-- `POST /api/alerts/digest` — manually trigger weekly digest (protected)            
+### Workspaces
+- `POST /api/workspaces`: create
+- `GET /api/workspaces`: list yours
+- `DELETE /api/workspaces/:id`: delete (owner only)
 
----
+### Alerts
+- `POST /api/alerts`: create rule
+- `GET /api/alerts`: list
+- `DELETE /api/alerts/:id`: delete (returns 403 unless you own the alert's workspace)
+- `POST /api/alerts/run`: run the alert engine now
+- `POST /api/alerts/digest`: send the weekly digest now
 
-## Data Model
-
-User → owns → Workspace → has many → Alert
-
-Each alert references a workspace. Each workspace references a user. Ownership enforced at every endpoint via JWT + Mongoose population.
+### Integrations
+- `GET /api/integrations/github/:owner/:repo`: repo stats
+- `GET /api/integrations/sheets/:sheetId`: sheet rows (currently reads `Sheet1!A1:D100`)
+- `POST /api/integrations/webhook/github`: stub receiver, no auth, see "What is not done yet"
 
 ---
 
-## Local Setup
+## Local setup
 
 ```bash
 git clone https://github.com/unfitcoder101/startupos.git
@@ -88,28 +100,29 @@ cd startupos
 npm install
 ```
 
-Create `.env`:
+Create `server/.env`:
+
+```
 PORT=5050
-
 MONGO_URI=your_mongodb_connection_string
-
-JWT_SECRET=your_secret
-
-GITHUB_TOKEN=your_github_pat
-
-GOOGLE_SHEET_ID=your_test_sheet_id
-
-EMAIL_USER=your_gmail
-
+JWT_SECRET=a_long_random_string
+GITHUB_TOKEN=your_github_personal_access_token
+GOOGLE_CREDENTIALS_JSON={"type":"service_account", ...}   # the whole key JSON on one line
+EMAIL_USER=your_gmail_address
 EMAIL_PASS=your_gmail_app_password
+```
 
-Add `google-credentials.json` (Google Cloud service account key) to project root.
+Share any Google Sheet you want to read with the service account's email (Viewer is enough).
+
+Never commit `.env` or key files. `.env` and `google-credentials.json` are already in `.gitignore`.
+
+Run the backend:
 
 ```bash
 node index.js
 ```
 
-Frontend setup:
+Run the frontend:
 
 ```bash
 cd client
@@ -117,37 +130,50 @@ npm install
 npm run dev
 ```
 
+The frontend expects the API at the URL configured in the client, and the backend CORS allows `http://localhost:5173` and the deployed frontend.
+
 ---
 
-## What Makes This Different
+## Deployment
 
-Most "dashboards" are CRUD apps with charts. StartupOS is an **event-driven automation engine**:
+Two separate Vercel projects from the same repo:
 
-- Alerts evaluate rules on a schedule, not just on demand
-- Slack webhooks fire automatically when thresholds cross
-- Cooldown logic prevents spam (1-hour minimum between fires)
-- Weekly email digest keeps founders informed without logging in
-- GitHub webhook receiver enables real-time event processing
-- All external API calls isolated in service modules — swap GitHub for GitLab in one file
+- **Backend:** root `vercel.json` builds `index.js` with `@vercel/node` and routes everything to it. Set the env vars above in the Vercel project settings.
+- **Frontend:** root directory `client/`. `client/vercel.json` rewrites all paths to `/index.html` so reloading routes like `/dashboard` doesn't 404.
 
 ---
 
 ## Roadmap
 
-- [x] Backend (auth, integrations, alerts, cron)
-- [x] React dashboard with full CRUD UI
-- [x] Deployed to Render + Vercel
-- [x] Weekly email digest
-- [x] GitHub webhook receiver
-- [ ] AI workflow suggestions (future)
-- [ ] Drag-and-drop workflow builder (future)
-- [ ] Multi-channel alerts — SMS, Discord (future)
+Done:
+- [x] Auth, workspaces, alerts (CRUD with ownership checks on delete)
+- [x] GitHub and Google Sheets integrations
+- [x] Slack alert delivery with cooldown
+- [x] Manual-trigger alert engine and weekly digest
+- [x] React dashboard, deployed on Vercel + MongoDB Atlas
+
+Next (reliability and scale):
+- [ ] Scheduled runs via Vercel Cron (replaces the disabled `node-cron`)
+- [ ] Scope `/run` and `/digest` to the calling user
+- [ ] Real webhook handling: HMAC `X-Hub-Signature-256` verification, then evaluate matching alerts, with idempotency
+- [ ] `express-rate-limit` + `helmet`
+- [ ] Role enforcement (`authorize()` middleware)
+- [ ] Indexes on `Workspace.owner` and `Alert.workspace`; cascade-delete alerts when a workspace is deleted
+- [ ] Cache GitHub stats with a short TTL to stay under API rate limits
+- [ ] Job queue (BullMQ + Redis) with bounded concurrency for the engine and digest
+- [ ] Retry with backoff for Slack / GitHub calls
+- [ ] Tests and GitHub Actions CI
+- [ ] Frontend: handle 401 globally (redirect to login), show stats for every workspace, Sheet ID field in the workspace form
+
+Later:
+- [ ] TypeScript rewrite with interface-based integration services (GitHub, GitLab, ...)
+- [ ] AI workflow suggestions, workflow builder, SMS / Discord alerts
 
 ---
 
 ## Author
 
-Built by [Harshvardhan Kasliwal](https://github.com/unfitcoder101) — MCA student at NIT Jamshedpur, founder of Elevana Global.
+Built by [Harshvardhan Kasliwal](https://github.com/unfitcoder101), MCA student at NIT Jamshedpur and founder of Elevana Global.
 
-Open to remote backend / full-stack internships.  
-[Twitter/X](https://x.com/unfitcoder) · [LinkedIn](https://www.linkedin.com/in/harshvardhan-kasliwal-675207229/) · [X](https://x.com/unfitcoder)
+Open to remote backend / full-stack internships.
+[X / Twitter](https://x.com/unfitcoder) · [LinkedIn](https://www.linkedin.com/in/harshvardhan-kasliwal-675207229/)
