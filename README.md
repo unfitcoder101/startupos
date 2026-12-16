@@ -47,7 +47,7 @@ Being upfront about the gaps:
 
 ---
 
-## Architecture
+## Architecture            
 
 ```
 Request → Route → protect (JWT) middleware → Controller → Service → GitHub / Sheets / Slack / MongoDB
@@ -64,7 +64,7 @@ Request → Route → protect (JWT) middleware → Controller → Service → Gi
 
 ---
 
-## API endpoints
+## API endpoints                      
 
 All routes except `register`, `login` and the webhook require `Authorization: Bearer <token>`.
 
@@ -92,7 +92,7 @@ All routes except `register`, `login` and the webhook require `Authorization: Be
 
 ---
 
-## Local setup
+## Local setup                
 
 ```bash
 git clone https://github.com/unfitcoder101/startupos.git
