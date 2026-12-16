@@ -1,4 +1,4 @@
-# StartupOS
+# StartupOS            
 
 An internal operations dashboard for early-stage startups. It pulls GitHub activity and Google Sheets data into one place and fires Slack alerts when a metric crosses a threshold you set.
 
@@ -10,7 +10,7 @@ Built for small teams (2–10 people) who don't want to pay for a Zapier + Notio
 
 ---
 
-## What works today
+## What works today              
 
 - **Auth:** register / login with JWT (7-day expiry) and bcrypt-hashed passwords
 - **Multi-tenant workspaces:** each user creates and manages their own workspaces
@@ -34,7 +34,7 @@ Being upfront about the gaps:
 
 ---
 
-## Tech stack
+## Tech stack              
 
 | Layer | Tools |
 |---|---|
@@ -47,7 +47,7 @@ Being upfront about the gaps:
 
 ---
 
-## Architecture            
+## Architecture                    
 
 ```
 Request → Route → protect (JWT) middleware → Controller → Service → GitHub / Sheets / Slack / MongoDB
@@ -64,35 +64,35 @@ Request → Route → protect (JWT) middleware → Controller → Service → Gi
 
 ---
 
-## API endpoints                      
+## API endpoints                                
 
 All routes except `register`, `login` and the webhook require `Authorization: Bearer <token>`.
 
-### Auth
+### Auth            
 - `POST /api/auth/register`: create account
 - `POST /api/auth/login`: get JWT
 - `GET /api/auth/me`: current user
 
-### Workspaces
+### Workspaces          
 - `POST /api/workspaces`: create
 - `GET /api/workspaces`: list yours
 - `DELETE /api/workspaces/:id`: delete (owner only)
 
-### Alerts
+### Alerts          
 - `POST /api/alerts`: create rule
 - `GET /api/alerts`: list
 - `DELETE /api/alerts/:id`: delete (returns 403 unless you own the alert's workspace)
 - `POST /api/alerts/run`: run the alert engine now
 - `POST /api/alerts/digest`: send the weekly digest now
 
-### Integrations
+### Integrations        
 - `GET /api/integrations/github/:owner/:repo`: repo stats
 - `GET /api/integrations/sheets/:sheetId`: sheet rows (currently reads `Sheet1!A1:D100`)
 - `POST /api/integrations/webhook/github`: stub receiver, no auth, see "What is not done yet"
 
 ---
 
-## Local setup                
+## Local setup                        
 
 ```bash
 git clone https://github.com/unfitcoder101/startupos.git
@@ -134,7 +134,7 @@ The frontend expects the API at the URL configured in the client, and the backen
 
 ---
 
-## Deployment
+## Deployment            
 
 Two separate Vercel projects from the same repo:
 
@@ -143,7 +143,7 @@ Two separate Vercel projects from the same repo:
 
 ---
 
-## Roadmap
+## Roadmap            
 
 Done:
 - [x] Auth, workspaces, alerts (CRUD with ownership checks on delete)
@@ -171,7 +171,7 @@ Later:
 
 ---
 
-## Author
+## Author                            
 
 Built by [Harshvardhan Kasliwal](https://github.com/unfitcoder101), MCA student at NIT Jamshedpur and founder of Elevana Global.
 
