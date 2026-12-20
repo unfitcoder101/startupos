@@ -9,9 +9,9 @@ Built for small teams (2–10 people) who don't want to pay for a Zapier + Notio
 **Demo video:** https://www.loom.com/share/35b2b7760b214e45aed9c65ed6199d74
 
 ---
-
+          
 ## What works today              
-
+          
 - **Auth:** register / login with JWT (7-day expiry) and bcrypt-hashed passwords
 - **Multi-tenant workspaces:** each user creates and manages their own workspaces
 - **GitHub integration:** live open-PR, open-issue and recent-commit counts for any repo (the three GitHub calls run in parallel)
@@ -47,7 +47,7 @@ Being upfront about the gaps:
 
 ---
 
-## Architecture                    
+## Architecture                              
 
 ```
 Request → Route → protect (JWT) middleware → Controller → Service → GitHub / Sheets / Slack / MongoDB
